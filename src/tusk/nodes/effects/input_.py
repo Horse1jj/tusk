@@ -1,13 +1,7 @@
-from tusk.token import Token
-from tusk.node import Node
-from tusk.nodes.expressions import ExpressionNode
+from tusk.utils import BaseEffectNode
 
-class InputNode(Node):
-    def __init__(self, token: Token):
-        self.interpreter = token.interpreter
-        self.token = token
-        
+
+class InputNode(BaseEffectNode):
     async def create(self):
-        txt = ""
-        self.value = input((await ExpressionNode(self.interpreter.next_token()).create()).value)
+        self.value = input(await self.eval_next_expr())
         return self
