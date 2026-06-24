@@ -21,13 +21,18 @@ class ImportNode(Node):
                 file = "/scripts/" + file
             
             file_interpreter = Interpreter()
-            file_interpreter.setup(file=file, bot=self.interpreter.bot)
-            await file_interpreter.compile()
             try:
-                self.interpreter.data["vars"].update(file_interpreter.data["vars"])
-                self.interpreter.data["funcs"].update(file_interpreter.data["funcs"])
+                file_interpreter.setup(file=file, bot=self.interpreter.bot)
+            except FileNotFoundError:
+                self.interpreter.error("ImportError", f"Cannot import '{file}': file does not exist", notes=["Check that the file path is correct and the file exists in the scripts directory"])
+                return self
+            try:
+                await file_interpreter.compile()
             except Exception as e:
-                self.interpreter.error("ImportError", f"Error importing {file}, {e}", notes=["The script was not compiled correctly, fix the script before your import it"])
+                self.interpreter.error("ImportError", f"Error compiling imported file '{file}': {e}", notes=["The script was not compiled correctly, fix the script before you import it"])
+                return self
+            self.interpreter.data["vars"].update(file_interpreter.data["vars"])
+            self.interpreter.data["funcs"].update(file_interpreter.data["funcs"])
 
         else:
             self.interpreter.error("InvalidFile", f"Invalid file type, file should be a string path like 'library.tusk', 'example.tusk'")

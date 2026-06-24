@@ -5,8 +5,12 @@ import discord
 import requests
 
 url = "https://raw.githubusercontent.com/TutlaMC/tusk/main/changelog.md"
-response = requests.get(url)
-changelog = response.text
+try:
+    response = requests.get(url, timeout=10)
+    changelog = response.text
+except requests.exceptions.RequestException as e:
+    print(f"Warning: Failed to fetch changelog: {e}")
+    changelog = "Changelog unavailable."
 
 
 class TuSKDefaultBotCore(commands.Cog):

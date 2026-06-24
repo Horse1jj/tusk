@@ -26,7 +26,9 @@ def get_exec_names():
             "emoji_delete":[], # triggered when emoji is deleted
 }
 
-async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
+async def to_discord_object(bot:discord.Client, obj, to_type, references=None):
+    if references is None:
+        references = []
     objl = []
     if not type(obj) == list:
         objl.append(obj)
@@ -34,16 +36,21 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
         objl = obj
     dobjl = []
     for obj in objl:
+        tobj = None
         if type(obj) == Variable:
             tobj = obj.value
         elif to_type == "message":
             if type(obj) ==int:
+                if not references:
+                    raise ValueError(f"Cannot fetch message by ID without a channel reference")
                 tobj = await bot.fetch_channel(references[0])
                 tobj = await tobj.fetch_message(obj)
             elif type(obj) == MessageClass:
                 tobj = obj.properties["python"]
             elif type(obj) == discord.Message:
                 tobj = obj
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to discord Message")
         elif to_type == "channel":
             if type(obj) == int:
                 tobj = await bot.fetch_channel(obj)
@@ -51,6 +58,8 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
                 tobj = obj.properties["python"]
             elif type(obj) in [discord.TextChannel, discord.abc.GuildChannel, discord.abc.PrivateChannel, discord.VoiceChannel, discord.StageChannel, discord.CategoryChannel, discord.Thread]:
                 tobj = obj
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to discord Channel")
         elif to_type == "user":
             if type(obj) == int:
                 tobj = await bot.fetch_user(obj)
@@ -58,6 +67,8 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
                 tobj = obj.properties["python"]
             elif type(obj) in [discord.Member, discord.User]:
                 tobj = obj
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to discord User")
         elif to_type == "guild":
             if type(obj) == int:
                 tobj = await bot.fetch_guild(obj)
@@ -65,6 +76,8 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
                 tobj = obj.properties["python"]
             elif type(obj) in [discord.Guild]:
                 tobj = obj
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to discord Guild")
         elif to_type == "role":
             if type(obj) == int:
                 tobj = await bot.fetch_role(obj)
@@ -72,6 +85,8 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
                 tobj = obj.properties["python"]
             elif type(obj) in [discord.Role]:
                 tobj = obj
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to discord Role")
         elif to_type == "emoji":
             if type(obj) == int:
                 tobj = await bot.fetch_emoji(obj)
@@ -79,8 +94,10 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
                 tobj = obj.properties["python"]
             elif type(obj) in [discord.Emoji]:
                 tobj = obj
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to discord Emoji")
         else:
-            raise Exception(f"you fucked up lmao {obj}")
+            raise ValueError(f"Unknown conversion target type: '{to_type}'")
         dobjl.append(tobj)
     if len(objl) == 1:
         return dobjl[0]
@@ -88,7 +105,9 @@ async def to_discord_object(bot:discord.Client, obj, to_type, references=[]):
         return dobjl
 
 
-async def to_tusk_object(bot:discord.Client, obj, to_type, references=[]):
+async def to_tusk_object(bot:discord.Client, obj, to_type, references=None):
+    if references is None:
+        references = []
     objl = []
     if not type(obj) == list:
         objl.append(obj)
@@ -103,8 +122,12 @@ async def to_tusk_object(bot:discord.Client, obj, to_type, references=[]):
             elif type(obj) == MessageClass:
                 dobj = obj
             elif type(obj) == int:
+                if not references:
+                    raise ValueError(f"Cannot fetch message by ID without a channel reference")
                 channel = await bot.fetch_channel(references[0])
                 dobj = MessageClass(await channel.fetch_message(obj))
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK Message")
         elif to_type == "channel":
             if type(obj) == discord.TextChannel:
                 dobj = ChannelClass(obj)
@@ -112,6 +135,8 @@ async def to_tusk_object(bot:discord.Client, obj, to_type, references=[]):
                 dobj = obj
             elif type(obj) == int:
                 dobj = ChannelClass(await bot.fetch_channel(obj))
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK Channel")
         elif to_type == "user":
             if type(obj) == discord.User:
                 dobj = UserClass(obj)
@@ -119,6 +144,8 @@ async def to_tusk_object(bot:discord.Client, obj, to_type, references=[]):
                 dobj = obj
             elif type(obj) == int:
                 dobj = UserClass(await bot.fetch_user(obj))
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK User")
         elif to_type == "guild":
             if type(obj) == discord.Guild:
                 dobj = GuildClass(obj)
@@ -126,36 +153,51 @@ async def to_tusk_object(bot:discord.Client, obj, to_type, references=[]):
                 dobj = obj
             elif type(obj) == int:
                 dobj = GuildClass(await bot.fetch_guild(obj))
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK Guild")
         elif to_type == "role":
             if type(obj) == discord.Role:
                 dobj = RoleClass(obj)
             elif type(obj) == RoleClass:
                 dobj = obj
             elif type(obj) == int:
+                if not references:
+                    raise ValueError(f"Cannot fetch role by ID without a channel reference")
                 chnl = await bot.fetch_channel(references[0])
                 dobj = RoleClass(await chnl.fetch_role(obj))
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK Role")
         elif to_type == "emoji":
             if type(obj) == discord.Emoji:
                 dobj = EmojiClass(obj)
             elif type(obj) == EmojiClass:
                 dobj = obj
             elif type(obj) == int:
+                if not references:
+                    raise ValueError(f"Cannot fetch emoji by ID without a guild reference")
                 chnl = await bot.fetch_guild(references[0])
                 dobj = EmojiClass(await chnl.fetch_emoji(obj))
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK Emoji")
         elif to_type == "category":
             if type(obj) == discord.CategoryChannel:
                 dobj = CategoryClass(obj)
             elif type(obj) == CategoryClass:
                 dobj = obj
             elif type(obj) == int:
+                if not references:
+                    raise ValueError(f"Cannot fetch category by ID without a guild reference")
                 guild = await bot.fetch_guild(references[0])
                 dobj = CategoryClass(await guild.categories[obj])
-        
+            else:
+                raise TypeError(f"Cannot convert {type(obj).__name__} to TuSK Category")
         else:
-            raise Exception(f"you fucked up lmao {obj}")
+            raise ValueError(f"Unknown conversion target type: '{to_type}'")
         if dobj != None:
             dobjl.append(dobj)
     if len(objl) == 1:
+        if not dobjl:
+            raise ValueError(f"Failed to convert object to TuSK {to_type}")
         return dobjl[0]
     else:
         return dobjl

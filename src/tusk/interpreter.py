@@ -7,6 +7,15 @@ import json
 from logger import *
 from tusk.lexer import *
 
+
+class TuskError(Exception):
+    """Raised by the interpreter when a script-level error is encountered."""
+    def __init__(self, error_name, error_desc, notes=None):
+        self.error_name = error_name
+        self.error_desc = error_desc
+        self.notes = notes or []
+        super().__init__(f"{error_name}: {error_desc}")
+
 from tusk.nodes.expressions import FactorNode, TermNode, ExpressionNode
 from tusk.nodes.statement import StatementNode
 from tusk.nodes.base.function import FunctionNode
@@ -78,9 +87,10 @@ class Interpreter:
                     return self.return_value
                 try:
                     await StatementNode(self.current_token).create()
+                except TuskError:
+                    raise
                 except Exception as e:
                     self.error("UnknownError", str(e))
-                    raise e
             self.debug_msg(self.current_token, "<- stmt end")
             if self.get_next_token() == None: 
                 self.debug_msg("MISS ENDSCRIPT", "<- stmt end")
@@ -184,7 +194,9 @@ class Interpreter:
         
         return tokens
     
-    def error(self, error_name, error_desc, notes=[]):
+    def error(self, error_name, error_desc, notes=None):
+        if notes is None:
+            notes = []
         print("\n================ ERROR ================")
         print(f"{error_name}: {error_desc}")
         print("============== POSITION ===============")
@@ -193,7 +205,7 @@ class Interpreter:
         for i in notes:
             print(i)
         print("=======================================\n")
-        #exit()
+        raise TuskError(error_name, error_desc, notes)
 
     def debug_msg(self, *args,color="blue"):
         if self.debug: cprint(*args,color=color,engine="debug")

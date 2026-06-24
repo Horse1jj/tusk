@@ -6,8 +6,12 @@ import requests
 import json
 import os
 url = "https://raw.githubusercontent.com/TutlaMC/tusk/main/changelog.md"
-response = requests.get(url)
-changelog = response.text
+try:
+    response = requests.get(url, timeout=10)
+    changelog = response.text
+except requests.exceptions.RequestException as e:
+    print(f"Warning: Failed to fetch changelog: {e}")
+    changelog = "Changelog unavailable."
 
 #########################################################
 # Script Panel
@@ -29,9 +33,12 @@ class ScriptAddForm(discord.ui.Modal):
     
 class ScriptRemoveView(discord.ui.View):
     def __init__(self, bot):
+        super().__init__(timeout=None)
         self.bot = bot
         
         scripts = self.bot.load_scripts()
+        if not scripts:
+            return
         options = []
         for script in scripts:
             options.append(discord.SelectOption(label=script, value=script))
@@ -45,15 +52,25 @@ class ScriptRemoveView(discord.ui.View):
 
     async def select_callback(self, interaction: discord.Interaction):
         self.value = interaction.data["values"][0]
-        os.remove(self.value)
+        try:
+            os.remove(self.value)
+        except FileNotFoundError:
+            await interaction.response.send_message(f"Script file not found: {self.value}", ephemeral=True)
+            return
+        except OSError as e:
+            await interaction.response.send_message(f"Error removing script: {e}", ephemeral=True)
+            return
         self.bot.remove_script_associations(self.value)
         await interaction.response.send_message(f"Script removed: {self.value}", ephemeral=True)
         self.bot.load_scripts()
 
 class EnableScriptView(discord.ui.View):
     def __init__(self, bot):
+        super().__init__(timeout=None)
         self.bot = bot
         scripts = self.bot.load_scripts(enabled=False)
+        if not scripts:
+            return
         options = []
         for script in scripts:
             options.append(discord.SelectOption(label=script, value=script))
@@ -67,14 +84,21 @@ class EnableScriptView(discord.ui.View):
 
     async def select_callback(self, interaction: discord.Interaction):
         self.value = interaction.data["values"][0]
-        os.rename(self.value, self.value.replace("--",""))
+        try:
+            os.rename(self.value, self.value.replace("--",""))
+        except (FileNotFoundError, OSError) as e:
+            await interaction.response.send_message(f"Error enabling script: {e}", ephemeral=True)
+            return
         await interaction.response.send_message(f"Script enabled!\nCompile it with `/compile`", ephemeral=True)
         self.bot.load_scripts()
 
 class DisableScriptView(discord.ui.View):
     def __init__(self, bot):
+        super().__init__(timeout=None)
         self.bot = bot
         scripts = self.bot.load_scripts(enabled=True)
+        if not scripts:
+            return
         options = []
         for script in scripts:
             options.append(discord.SelectOption(label=script, value=script))
@@ -88,7 +112,11 @@ class DisableScriptView(discord.ui.View):
 
     async def select_callback(self, interaction: discord.Interaction):
         self.value = interaction.data["values"][0]
-        os.rename(self.value, f"--{self.value}")
+        try:
+            os.rename(self.value, f"--{self.value}")
+        except (FileNotFoundError, OSError) as e:
+            await interaction.response.send_message(f"Error disabling script: {e}", ephemeral=True)
+            return
         self.bot.remove_script_associations(self.value)
         await interaction.response.send_message(f"Script disabled!", ephemeral=True)
         self.bot.load_scripts()
@@ -256,12 +284,14 @@ def owner_only():
 
 def admin_only():
     async def predicate(ctx: discord.Interaction) -> bool:
-        return ctx.user.id in ctx.client.config["roles"]["admins"].copy().append(ctx.client.config["roles"]["owners"])
+        allowed = list(ctx.client.config["roles"]["admins"]) + list(ctx.client.config["roles"]["owners"])
+        return ctx.user.id in allowed
     return app_commands.check(predicate)
 
 def developer_only():
     async def predicate(ctx: discord.Interaction) -> bool:
-        return ctx.user.id in ctx.client.config["roles"]["developers"].copy().append(ctx.client.config["roles"]["admins"]).append(ctx.client.config["roles"]["owners"])
+        allowed = list(ctx.client.config["roles"]["developers"]) + list(ctx.client.config["roles"]["admins"]) + list(ctx.client.config["roles"]["owners"])
+        return ctx.user.id in allowed
     return app_commands.check(predicate)
 
 class TuSKSetup(commands.Cog):

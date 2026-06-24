@@ -8,6 +8,7 @@ from discord import app_commands
 from discord.ext import tasks,commands
 
 from tusk.interpreter import *
+from tusk.interpreter import TuskError
 from tusk.discord_classes import *
 
 from tusk.discord_classes import get_exec_names
@@ -21,8 +22,15 @@ class Client(commands.Bot):
 
         self.event_executors = get_exec_names()
 
-        with open("config.json", "r") as f:
-            self.config = json.load(f)
+        try:
+            with open("config.json", "r") as f:
+                self.config = json.load(f)
+        except FileNotFoundError:
+            cprint("config.json not found, please create one", color="red")
+            raise
+        except json.JSONDecodeError as e:
+            cprint(f"config.json is not valid JSON: {e}", color="red")
+            raise
         self.startup_Flags = self.config["startup_flags"]
 
     async def setup_hook(self):
@@ -49,14 +57,24 @@ class Client(commands.Bot):
     def load_scripts(self, enabled=True):
         if enabled:
             cprint("Loading scripts")
-            scripts = os.listdir("scripts")
+            try:
+                scripts = os.listdir("scripts")
+            except FileNotFoundError:
+                cprint("'scripts' directory not found, creating it", color="yellow")
+                os.makedirs("scripts", exist_ok=True)
+                self.scripts = []
+                return self.scripts
             scripts = [script for script in scripts if script.endswith(".tusk")]
             self.scripts = [f"scripts/{script}" for script in scripts if not script.startswith("--")]
             debug_print(scripts,config=self.config)
             return self.scripts
         else:
             cprint("Loading disabled scripts")
-            scripts = os.listdir("scripts")
+            try:
+                scripts = os.listdir("scripts")
+            except FileNotFoundError:
+                cprint("'scripts' directory not found", color="yellow")
+                return []
             scripts = [script for script in scripts if script.endswith(".tusk")]
             scripts = [f"scripts/{script}" for script in scripts if script.startswith("--")]
             debug_print(scripts,config=self.config)
@@ -72,9 +90,20 @@ class Client(commands.Bot):
     async def compile_script(self,script:str, temporary=False):
         TuskInterpreter = Interpreter()
         if not temporary:
-            TuskInterpreter.setup(bot=self, file=script)
+            try:
+                TuskInterpreter.setup(bot=self, file=script)
+            except FileNotFoundError:
+                cprint(f"Script file not found: {script}", color="red")
+                return
+            except TuskError as e:
+                cprint(f"Error setting up script {script}: {e}", color="red")
+                return
             self.remove_script_associations(script)
-            await TuskInterpreter.compile()
+            try:
+                await TuskInterpreter.compile()
+            except TuskError as e:
+                cprint(f"Error compiling script {script}: {e}", color="red")
+                return
             for event in TuskInterpreter.data["events"]:
                 if TuskInterpreter.data["events"][event] != []:
                     for exe in TuskInterpreter.data["events"][event].copy():
@@ -91,8 +120,11 @@ class Client(commands.Bot):
                     self.event_executors[event].remove(executor)
 
     def reload_config(self):
-        with open("config.json", "r") as f:
-            self.config = json.load(f)
+        try:
+            with open("config.json", "r") as f:
+                self.config = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError) as e:
+            cprint(f"Failed to reload config: {e}", color="red")
 
     async def event_executor(self,event:str,rd):
         for executor in self.event_executors[event]:
@@ -101,8 +133,13 @@ class Client(commands.Bot):
                 data = executor["interpreter"].data
                 
                 data = await rd(data)
-                event_interpreter.setup(data=data,tokens=executor["tokens"],bot=self)
-                await event_interpreter.compile()
+                try:
+                    event_interpreter.setup(data=data,tokens=executor["tokens"],bot=self)
+                    await event_interpreter.compile()
+                except TuskError as e:
+                    cprint(f"Error in '{event}' event handler: {e}", color="red")
+                except Exception as e:
+                    cprint(f"Unexpected error in '{event}' event handler: {e}", color="red")
     
 
     ########### EVENTS ###########
@@ -244,6 +281,15 @@ async def change_status():
 async def reload_config():
     client.reload_config()
 #print(token)
-with open("token.txt", "r") as f:
-    token = f.read()
+try:
+    with open("token.txt", "r") as f:
+        token = f.read().strip()
+except FileNotFoundError:
+    cprint("token.txt not found. Create a token.txt file with your Discord bot token.", color="red")
+    exit(1)
+
+if not token:
+    cprint("token.txt is empty. Please add your Discord bot token.", color="red")
+    exit(1)
+
 client.run(token)

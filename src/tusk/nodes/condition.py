@@ -51,10 +51,10 @@ class ConditionNode(Node):
             permission_name = self.interpreter.next_token().value # permission_name
             obj = tkn1.value # user|role
             self.interpreter.expect_token("LOGIC:in")
-            channel = await ExpressionNode(self.interpreter.next_token()).create().value # channel
+            channel = (await ExpressionNode(self.interpreter.next_token()).create()).value # channel
 
             ########## Converting everything to a discord object ##########
-            channel = to_discord_object(self.interpreter.bot, channel, "channel")
+            channel = await to_discord_object(self.interpreter.bot, channel, "channel")
             if not channel:
                 self.interpreter.error("Invalid channel", f"The channel `{channel}` is invalid. Please use a valid channel.")
             
