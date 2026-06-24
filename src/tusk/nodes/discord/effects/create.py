@@ -13,22 +13,22 @@ class CreateNode(Node):
     async def create(self): # TODO: Add Permission Support, emoji support
         from tusk.nodes.expressions import ExpressionNode
         to_create = self.interpreter.expect_token("KEYWORD:channel|KEYWORD:role|KEYWORD:emoji")
-        if to_create == "channel":
+        if to_create.value == "channel":
             self.interpreter.expect_token("KEYWORD:named")
             name = (await ExpressionNode(self.interpreter.next_token()).create()).value
             self.interpreter.expect_token("LOGIC:in")
             guild = (await ExpressionNode(self.interpreter.next_token()).create()).value
-            guild = to_discord_object(self.interpreter.bot,guild,"guild")
+            guild = await to_discord_object(self.interpreter.bot,guild,"guild")
             if guild is None:
-                raise Exception(f"Guild {guild} not found")
+                self.interpreter.error("GuildNotFound", f"Guild not found")
             c = await guild.create_text_channel(name)
             self.value = ChannelClass(c)
-        elif to_create == "role":
+        elif to_create.value == "role":
             self.interpreter.expect_token("KEYWORD:named")
             name = (await ExpressionNode(self.interpreter.next_token()).create()).value
             self.interpreter.expect_token("LOGIC:in")
             guild = (await ExpressionNode(self.interpreter.next_token()).create()).value
-            guild:discord.Guild = to_discord_object(self.interpreter.bot,guild,"guild")
+            guild:discord.Guild = await to_discord_object(self.interpreter.bot,guild,"guild")
 
             color = None
             if self.interpreter.get_next_token().type == "KEYWORD" and self.interpreter.get_next_token().value == "with":
@@ -44,12 +44,12 @@ class CreateNode(Node):
                     if self.interpreter.get_next_token().value != "and":
                         break
             if guild is None:
-                raise Exception(f"Guild {guild} not found")
+                self.interpreter.error("GuildNotFound", f"Guild not found")
             if color is None:
                 color = 0x000000
             e = await guild.create_role(name,color=color)
             self.value = RoleClass(e)
-        elif to_create == "emoji":
+        elif to_create.value == "emoji":
             # coming soon
             pass
 

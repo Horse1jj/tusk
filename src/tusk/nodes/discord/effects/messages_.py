@@ -19,8 +19,8 @@ class SendNode(Node):
         channel = (await ExpressionNode(self.interpreter.next_token()).create()).value
         try:    
             channel = await to_discord_object(self.interpreter.bot, channel, "channel")
-        except UnboundLocalError:
-            self.interpreter.error("NoChannelProvided",f"You havent provided a channel to send the message to!",notes=["Possible Fix: add `to your_channel_here` to the send the message. your_channel_here should be a channel not a channel name (tusk will atempt to find it but in most cases it will fail)"])
+        except (TypeError, ValueError) as e:
+            self.interpreter.error("NoChannelProvided",f"Could not resolve channel: {e}",notes=["Possible Fix: add `to your_channel_here` to the send the message. your_channel_here should be a channel not a channel name (tusk will atempt to find it but in most cases it will fail)"])
         self.value = MessageClass(await channel.send(message))
         return self
 

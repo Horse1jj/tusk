@@ -18,8 +18,8 @@ class Reponse(Variable):
         }
         try:
             self.properties["json"] = response.json()
-        except Exception:
-            pass
+        except (ValueError, requests.exceptions.JSONDecodeError):
+            self.properties["json"] = None
 
         self.value = response.text
         
@@ -64,7 +64,14 @@ class RequestNode(Node):
                 if "user-agent" in data["headers"]:
                     data["headers"]["user-agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/104.0.5112.79 Safari/537.36"
 
-            self.value = Reponse(requests.get(self.url, params=data["params"], files=data["files"], cookies=data["cookies"], headers=data["headers"], json=data["json"]))
+            try:
+                self.value = Reponse(requests.get(self.url, params=data["params"], files=data["files"], cookies=data["cookies"], headers=data["headers"], json=data["json"]))
+            except requests.exceptions.ConnectionError as e:
+                self.interpreter.error("RequestError", f"Connection failed for GET {self.url}: {e}")
+            except requests.exceptions.Timeout as e:
+                self.interpreter.error("RequestError", f"Request timed out for GET {self.url}: {e}")
+            except requests.exceptions.RequestException as e:
+                self.interpreter.error("RequestError", f"Request failed for GET {self.url}: {e}")
 
             
         elif typ.type == "KEYWORD" and typ.value == "post": 
@@ -89,10 +96,17 @@ class RequestNode(Node):
                 if "user-agent" in data["headers"]:
                     data["headers"]["user-agent"] = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/104.0.5112.79 Safari/537.36"
 
-            self.value = Reponse(requests.post(self.url,headers=data["headers"], json=data["json"]))
+            try:
+                self.value = Reponse(requests.post(self.url,headers=data["headers"], json=data["json"]))
+            except requests.exceptions.ConnectionError as e:
+                self.interpreter.error("RequestError", f"Connection failed for POST {self.url}: {e}")
+            except requests.exceptions.Timeout as e:
+                self.interpreter.error("RequestError", f"Request timed out for POST {self.url}: {e}")
+            except requests.exceptions.RequestException as e:
+                self.interpreter.error("RequestError", f"Request failed for POST {self.url}: {e}")
                     
         else: 
-            raise Exception(f"Invalid request type: {typ.value}")
+            self.interpreter.error("InvalidRequestType", f"Expected 'get' or 'post', got '{typ.value}'", notes=["Use 'request <url> get' or 'request <url> post'"])
 
         self.returned_var = None
         return self

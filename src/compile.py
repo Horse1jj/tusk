@@ -3,9 +3,14 @@
 import discord
 import sys
 import asyncio
-from tusk.interpreter import Interpreter
+from tusk.interpreter import Interpreter, TuskError
 from tusk.discord_classes import *
 import json
+
+if len(sys.argv) < 2:
+    print("Usage: python compile.py <script_file> [options]")
+    print("Options: --debug, --tokens, --data, --vars, --funcs, --events, --event-executors, --return, --exec-event <event>")
+    sys.exit(1)
 file = sys.argv[1]
 
 print(f"* NOTE THIS IS NOT THE SAME AS RUNNING THE BOT, THIS IS JUST FOR USING TUSK WITHOUT THE DISCORD FEATURES OR TESTING YOUR CODE BEFORE USING A BOT *\nCompiling file (BOT IS NOT INITIALIZED): {file}\n==========================================================\n")
@@ -15,18 +20,35 @@ class Client(discord.Client):
 
         self.event_executors = get_exec_names()
 
-        with open("config.json", "r") as f:
-            self.config = json.load(f)
+        try:
+            with open("config.json", "r") as f:
+                self.config = json.load(f)
+        except FileNotFoundError:
+            print("Error: config.json not found. Please create one.")
+            sys.exit(1)
+        except json.JSONDecodeError as e:
+            print(f"Error: config.json is not valid JSON: {e}")
+            sys.exit(1)
         self.startup_Flags = self.config["startup_flags"]
 bot=Client()
-interpreter.setup(file=file,bot=bot)
+try:
+    interpreter.setup(file=file,bot=bot)
+except FileNotFoundError:
+    print(f"Error: Script file not found: {file}")
+    sys.exit(1)
+except TuskError as e:
+    print(f"Error during setup: {e}")
+    sys.exit(1)
 if "--debug" in sys.argv:
     interpreter.debug = True
 if "--tokens" in sys.argv:
     print(interpreter.tokens)
 
-
-asyncio.run(interpreter.compile())
+try:
+    asyncio.run(interpreter.compile())
+except TuskError as e:
+    print(f"\nScript error: {e}")
+    sys.exit(1)
 event_executors = get_exec_names()
 for event in interpreter.data["events"]:
     if interpreter.data["events"][event] != []:

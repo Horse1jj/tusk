@@ -19,11 +19,18 @@ class ShellNode(Node):
             self.interpreter.next_token()
             capture = True
         
-        if capture:
-            self.value = subprocess.run(str((await ExpressionNode(self.interpreter.next_token()).create()).value), shell=True, text=True)
-        else: 
-            self.value = subprocess.check_output(str((await ExpressionNode(self.interpreter.next_token()).create()).value), shell=True, text=True)
-            
+        cmd = str((await ExpressionNode(self.interpreter.next_token()).create()).value)
+        try:
+            if capture:
+                result = subprocess.run(cmd, shell=True, text=True, capture_output=True)
+                self.value = result.stdout
+            else:
+                subprocess.run(cmd, shell=True, text=True, check=True)
+                self.value = None
+        except subprocess.CalledProcessError as e:
+            self.interpreter.error("ShellError", f"Command failed with exit code {e.returncode}: {cmd}", notes=[f"stderr: {e.stderr}" if e.stderr else "No stderr output"])
+        except OSError as e:
+            self.interpreter.error("ShellError", f"Failed to execute command: {e}")
 
         return self
 
@@ -50,12 +57,16 @@ class PythonNode(Node):
                 exec(code)
                 self.value = new_stdout.getvalue()
             except Exception as e:
+                self.interpreter.print_(f"Python execution error: {e}", color="red")
                 self.value = str(e)
             finally:
                 sys.stdout = old_stdout
             
         else:
-            exec(code)
+            try:
+                exec(code)
+            except Exception as e:
+                self.interpreter.error("PythonError", f"Python execution failed: {e}")
             self.value = None
         return self
 

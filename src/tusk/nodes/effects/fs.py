@@ -10,8 +10,16 @@ class ReadNode(Node):
         self.token = token
         
     async def create(self):
-        with open((await ExpressionNode(self.interpreter.next_token()).create()).value, "r") as f:
-            self.value = f.read()
+        file_path = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        try:
+            with open(file_path, "r") as f:
+                self.value = f.read()
+        except FileNotFoundError:
+            self.interpreter.error("FileNotFound", f"File '{file_path}' does not exist")
+        except PermissionError:
+            self.interpreter.error("PermissionError", f"Permission denied reading file '{file_path}'")
+        except OSError as e:
+            self.interpreter.error("FileError", f"Error reading file '{file_path}': {e}")
         return self
 
 class WriteNode(Node):
@@ -22,9 +30,14 @@ class WriteNode(Node):
     async def create(self):
         text = (await ExpressionNode(self.interpreter.next_token()).create()).value
         self.interpreter.expect_token("KEYWORD:to")
-        file = (await ExpressionNode(self.interpreter.next_token()).create()).value
-        with open(file, "w") as f:
-            f.write(text)
+        file_path = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        try:
+            with open(file_path, "w") as f:
+                f.write(str(text))
+        except PermissionError:
+            self.interpreter.error("PermissionError", f"Permission denied writing to file '{file_path}'")
+        except OSError as e:
+            self.interpreter.error("FileError", f"Error writing to file '{file_path}': {e}")
         return self
 
 class RenameNode(Node):
@@ -36,7 +49,14 @@ class RenameNode(Node):
         old_name = (await ExpressionNode(self.interpreter.next_token()).create()).value
         self.interpreter.expect_token("KEYWORD:to")
         new_name = (await ExpressionNode(self.interpreter.next_token()).create()).value
-        os.rename(old_name, new_name)
+        try:
+            os.rename(old_name, new_name)
+        except FileNotFoundError:
+            self.interpreter.error("FileNotFound", f"Cannot rename '{old_name}': file does not exist")
+        except PermissionError:
+            self.interpreter.error("PermissionError", f"Permission denied renaming '{old_name}'")
+        except OSError as e:
+            self.interpreter.error("FileError", f"Error renaming '{old_name}' to '{new_name}': {e}")
         self.value = new_name
         return self
 
