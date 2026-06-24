@@ -4,6 +4,7 @@ import asyncio
 from tusk.node import Node
 from tusk.token import Token
 from tusk.nodes.condition import *
+from tusk.utils import collect_token_block
 
 from tusk.variable import Variable, types_
 
@@ -43,46 +44,17 @@ class FunctionNode(Node):
 
         self.function_interpreter = Interpreter()
 
-        # puts all the tokens in here
-        self.tokens = []
-        internal_structure_count = 0
-        
-        # Check if next token is end
+        # Check if next token is end (empty function body)
         next_token = self.interpreter.get_next_token()
         if next_token is None:
             self.interpreter.error("SyntaxError", "Unexpected end of file in function definition", notes=["Make sure your function has an 'end' token"])
             return self
-            
-        if next_token.type == "ENDSTRUCTURE":
-            self.interpreter.next_token() 
-            self.tokens.append(Token("ENDSCRIPT", "", self.interpreter))
-        else:
-            while True:
-                nxt_tkn = self.interpreter.get_next_token()
-                if nxt_tkn is None:
-                    self.interpreter.error("SyntaxError", "Unexpected end of file in function definition", notes=["Make sure your function has an 'end' token"])
-                    return self
-                
-                if nxt_tkn.type == "STRUCTURE":
-                    internal_structure_count += 1
-                    tkn_to_append = self.interpreter.next_token()
-                    tkn_to_append.interpreter = self.function_interpreter
-                    self.tokens.append(tkn_to_append)
-                elif nxt_tkn.type == "ENDSTRUCTURE":
-                    if internal_structure_count == 0:
-                        self.interpreter.next_token()
-                        break
-                    else:
-                        tkn_to_append = self.interpreter.next_token()
-                        tkn_to_append.interpreter = self.function_interpreter
-                        self.tokens.append(tkn_to_append)
-                        internal_structure_count -= 1
-                else:
-                    tkn_to_append = self.interpreter.next_token()
-                    tkn_to_append.interpreter = self.function_interpreter
-                    self.tokens.append(tkn_to_append)
 
-            self.tokens.append(Token("ENDSCRIPT", "", self.interpreter))
+        if next_token.type == "ENDSTRUCTURE":
+            self.interpreter.next_token()
+            self.tokens = [Token("ENDSCRIPT", "", self.interpreter)]
+        else:
+            self.tokens = collect_token_block(self.interpreter, self.function_interpreter)
 
         self.function_interpreter.setup(tokens=self.tokens, data=self.interpreter.data, bot=self.interpreter.bot)
         self.interpreter.data["funcs"][self.name].append(self.function_interpreter)

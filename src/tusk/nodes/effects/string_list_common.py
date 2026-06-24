@@ -1,18 +1,12 @@
-from tusk.token import Token
-from tusk.node import Node
-from tusk.nodes.expressions import ExpressionNode
+from tusk.utils import BaseEffectNode
 from tusk.variable import is_ordinal_number
 
-class AddNode(Node):
-    def __init__(self, token: Token):
-        from tusk.variable import types_
-        self.interpreter = token.interpreter
-        self.token = token
-        
+
+class AddNode(BaseEffectNode):
     async def create(self):
-        item = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        item = await self.eval_next_expr()
         self.interpreter.expect_token("KEYWORD:to")
-        list_ = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        list_ = await self.eval_next_expr()
         if type(list_) in [float, int, str]: 
             self.value = item+list_
         elif type(list_) == dict:
@@ -24,19 +18,14 @@ class AddNode(Node):
             self.value = list_
         return self
 
-class RemoveNode(Node):
-    def __init__(self, token: Token):
-        from tusk.variable import is_ordinal_number
-        self.interpreter = token.interpreter
-        self.token = token
-        
+class RemoveNode(BaseEffectNode):
     async def create(self):
         item = is_ordinal_number(self.interpreter.next_token())
         self.interpreter.expect_token("KEYWORD:item")
         if item:
             item-=1
             self.interpreter.expect_token("KEYWORD:from")
-            list_ = (await ExpressionNode(self.interpreter.next_token()).create()).value
+            list_ = await self.eval_next_expr()
             if type(list_) == list: 
                 list_.pop(item)
                 self.value = list_
@@ -49,17 +38,13 @@ class RemoveNode(Node):
             raise Exception(f"remove expected ordinal number not {self.interpreter.current_token.value}, cardinal numbers are 1st, 2nd, 3rd, 4th, 5th...")
         return self
 
-class ReplaceNode(Node):
-    def __init__(self, token: Token):
-        self.interpreter = token.interpreter
-        self.token = token
-        
+class ReplaceNode(BaseEffectNode):
     async def create(self):
-        to_replace = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        to_replace = await self.eval_next_expr()
         self.interpreter.expect_token("KEYWORD:with")
-        with_replace = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        with_replace = await self.eval_next_expr()
         self.interpreter.expect_token("LOGIC:in")
-        list_ = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        list_ = await self.eval_next_expr()
         if type(list_) == str:
             self.value = str(list_).replace(to_replace,with_replace)
         elif type(list_) == list:
@@ -75,13 +60,9 @@ class ReplaceNode(Node):
             raise Exception(f"replace requires <string> or <list> not {type(list_)}")
         return self
 
-class SplitNode(Node):
-    def __init__(self, token: Token):
-        self.interpreter = token.interpreter
-        self.token = token
-        
+class SplitNode(BaseEffectNode):
     async def create(self):
-        to_split = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        to_split = await self.eval_next_expr()
         nxt_tkn = self.interpreter.next_token()
         from_ = 0
         till_ = len(to_split)
@@ -89,11 +70,11 @@ class SplitNode(Node):
             if nxt_tkn.value == "by": 
                 self.value = to_split.split(self.interpreter.expect_token("STRING").value)
             elif nxt_tkn.value in ["from", "till"]:
-                _value = (await ExpressionNode(self.interpreter.next_token()).create()).value
+                _value = await self.eval_next_expr()
                 if self.interpreter.get_next_token().type == "KEYWORD" and self.interpreter.get_next_token().value == "till":
                     self.interpreter.next_token()
                     from_ = _value
-                    till_ = (await ExpressionNode(self.interpreter.next_token()).create()).value
+                    till_ = await self.eval_next_expr()
                 else: 
                     from_ = _value
                 self.value = to_split[int(from_):int(till_)]
@@ -101,26 +82,17 @@ class SplitNode(Node):
                 raise Exception(f"Expected token KEYWORD:by | KEYWORD:from | KEYWORD:to got {nxt_tkn.type}")
         return self
 
-class LengthNode(Node):
-    def __init__(self, token: Token):
-        self.interpreter = token.interpreter
-        self.token = token
-        
+class LengthNode(BaseEffectNode):
     async def create(self):
-        self.value = len((await ExpressionNode(self.interpreter.next_token()).create()).value)
+        self.value = len(await self.eval_next_expr())
         return self
 
 
-
-class IndexNode(Node):
-    def __init__(self, token: Token):
-        self.interpreter = token.interpreter
-        self.token = token
-        
+class IndexNode(BaseEffectNode):
     async def create(self):
-        to_index = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        to_index = await self.eval_next_expr()
         self.interpreter.expect_token("LOGIC:in")
-        list_ = (await ExpressionNode(self.interpreter.next_token()).create()).value
+        list_ = await self.eval_next_expr()
         if type(list_) == str:
             self.value = list_.index(to_index)
         elif type(list_) == list:

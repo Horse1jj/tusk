@@ -1,51 +1,33 @@
-from tusk.token import Token
-from tusk.node import Node
-from tusk.nodes.expressions import ExpressionNode
+from tusk.utils import BaseEffectNode
 
 import subprocess
 import io
 import sys
 
 
-class ShellNode(Node):
-    def __init__(self, token: Token):
-        from tusk.variable import types_
-        self.interpreter = token.interpreter
-        self.token = token
-        
+class ShellNode(BaseEffectNode):
     async def create(self):
-        capture = False
-        if self.interpreter.get_next_token().type == "KEYWORD" and self.interpreter.get_next_token().value == "capture":
-            self.interpreter.next_token()
-            capture = True
-        
+        capture = self.check_capture()
+        cmd = str(await self.eval_next_expr())
+
         if capture:
-            self.value = subprocess.run(str((await ExpressionNode(self.interpreter.next_token()).create()).value), shell=True, text=True)
-        else: 
-            self.value = subprocess.check_output(str((await ExpressionNode(self.interpreter.next_token()).create()).value), shell=True, text=True)
-            
+            self.value = subprocess.run(cmd, shell=True, text=True)
+        else:
+            self.value = subprocess.check_output(cmd, shell=True, text=True)
 
         return self
 
-class PythonNode(Node):
-    def __init__(self, token: Token):
-        from tusk.variable import types_
-        self.interpreter = token.interpreter
-        self.token = token
-        
+
+class PythonNode(BaseEffectNode):
     async def create(self):
-        capture = False
-        if self.interpreter.get_next_token().type == "KEYWORD" and self.interpreter.get_next_token().value == "capture":
-            self.interpreter.next_token()
-            capture = True
-        
-        code = str((await ExpressionNode(self.interpreter.next_token()).create()).value)
-        
+        capture = self.check_capture()
+        code = str(await self.eval_next_expr())
+
         if capture:
             old_stdout = sys.stdout
             new_stdout = io.StringIO()
             sys.stdout = new_stdout
-            
+
             try:
                 exec(code)
                 self.value = new_stdout.getvalue()
@@ -53,7 +35,6 @@ class PythonNode(Node):
                 self.value = str(e)
             finally:
                 sys.stdout = old_stdout
-            
         else:
             exec(code)
             self.value = None
