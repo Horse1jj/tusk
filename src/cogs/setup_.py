@@ -5,6 +5,7 @@ import discord
 import requests
 import json
 import os
+import re
 url = "https://raw.githubusercontent.com/TutlaMC/tusk/main/changelog.md"
 response = requests.get(url)
 changelog = response.text
@@ -22,9 +23,13 @@ class ScriptAddForm(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         title = self.children[0].value
         script = self.children[1].value
-        with open(f"scripts/{title}.tusk", "w") as f:
+        safe_title = re.sub(r'[^a-zA-Z0-9_\-]', '', title)
+        if not safe_title:
+            await interaction.response.send_message("Invalid script title. Use only letters, numbers, hyphens, and underscores.", ephemeral=True)
+            return
+        with open(f"scripts/{safe_title}.tusk", "w") as f:
             f.write(script)
-        await interaction.response.send_message(f"Script added: {title}\nCompile it with `/compile`", ephemeral=True)
+        await interaction.response.send_message(f"Script added: {safe_title}\nCompile it with `/compile`", ephemeral=True)
         self.bot.load_scripts()
     
 class ScriptRemoveView(discord.ui.View):
@@ -256,12 +261,18 @@ def owner_only():
 
 def admin_only():
     async def predicate(ctx: discord.Interaction) -> bool:
-        return ctx.user.id in ctx.client.config["roles"]["admins"].copy().append(ctx.client.config["roles"]["owners"])
+        allowed = list(ctx.client.config["roles"]["admins"]) + list(ctx.client.config["roles"]["owners"])
+        return ctx.user.id in allowed
     return app_commands.check(predicate)
 
 def developer_only():
     async def predicate(ctx: discord.Interaction) -> bool:
-        return ctx.user.id in ctx.client.config["roles"]["developers"].copy().append(ctx.client.config["roles"]["admins"]).append(ctx.client.config["roles"]["owners"])
+        allowed = (
+            list(ctx.client.config["roles"]["developers"])
+            + list(ctx.client.config["roles"]["admins"])
+            + list(ctx.client.config["roles"]["owners"])
+        )
+        return ctx.user.id in allowed
     return app_commands.check(predicate)
 
 class TuSKSetup(commands.Cog):

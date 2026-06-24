@@ -9,6 +9,9 @@ response = requests.get(url)
 changelog = response.text
 
 
+def _is_owner(interaction: discord.Interaction) -> bool:
+    return interaction.user.id in interaction.client.config.get("roles", {}).get("owners", [])
+
 class TuSKDefaultBotCore(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -24,6 +27,7 @@ class TuSKDefaultBotCore(commands.Cog):
 
 
     @app_commands.command(name="reload",description='Reload the bot data')
+    @app_commands.check(_is_owner)
     async def reload_callback(self,interaction: discord.Interaction):
         self.bot.load_scripts()
         self.bot.reload_config()

@@ -243,7 +243,19 @@ async def change_status():
 @tasks.loop(minutes=10)
 async def reload_config():
     client.reload_config()
-#print(token)
-with open("token.txt", "r") as f:
-    token = f.read()
+token = os.environ.get("DISCORD_BOT_TOKEN")
+if not token:
+    try:
+        with open("token.txt", "r") as f:
+            token = f.read().strip()
+    except FileNotFoundError:
+        raise RuntimeError(
+            "No bot token found. Set the DISCORD_BOT_TOKEN environment variable "
+            "or create a token.txt file."
+        )
+if not token or token == "YOUR_TOKEN_HERE":
+    raise RuntimeError(
+        "No valid bot token provided. Set the DISCORD_BOT_TOKEN environment variable "
+        "or put your token in token.txt."
+    )
 client.run(token)
