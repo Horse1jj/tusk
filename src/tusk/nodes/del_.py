@@ -2,6 +2,7 @@ from tusk.node import Node
 from tusk.token import Token
 from tusk.nodes.expressions import ExpressionNode
 from tusk.discord_classes import to_discord_object
+from tusk.nodes.effects.fs import _validate_path
 import os
 
 class DelNode(Node):
@@ -12,9 +13,13 @@ class DelNode(Node):
     async def create(self):
         nxt_tkn = self.interpreter.next_token()
         if nxt_tkn.type == "KEYWORD" and nxt_tkn.value == "file":
-            os.remove((await ExpressionNode(self.interpreter.next_token()).create()).value)
+            path = (await ExpressionNode(self.interpreter.next_token()).create()).value
+            _validate_path(path)
+            os.remove(path)
         elif nxt_tkn.type == "KEYWORD" and nxt_tkn.value == "folder":
-            os.rmdir((await ExpressionNode(self.interpreter.next_token()).create()).value)
+            path = (await ExpressionNode(self.interpreter.next_token()).create()).value
+            _validate_path(path)
+            os.rmdir(path)
         elif nxt_tkn.type == "KEYWORD" and nxt_tkn.value == "variable":
             self.interpreter.data["vars"].pop([self.interpreter.next_token().value])
         elif nxt_tkn.type == "KEYWORD" and nxt_tkn.value == "message":
